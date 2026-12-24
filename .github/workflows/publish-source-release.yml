@@ -120,7 +120,7 @@ jobs:
       # The audit script itself performs GET requests only; no admin mutation is permitted.
       - name: Mint short-lived GitHub ruleset evidence token
         id: governance_evidence
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         with:
           client-id: ${{ vars.SAVANT_GOVERNANCE_APP_CLIENT_ID }}
           private-key: ${{ secrets.SAVANT_GOVERNANCE_APP_PRIVATE_KEY }}

@@ -1,0 +1,61 @@
+name: Engineering Governance
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engineering-governance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate engineering policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch origin "${{ github.base_ref }}" --depth=1
+            python3 scripts/validate-engineering-policy.py --base "origin/${{ github.base_ref }}"
+          else
+            python3 scripts/validate-engineering-policy.py
+          fi
+      - name: Check secret and unsafe guardrails
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch origin "${{ github.base_ref }}" --depth=1
+            python3 scripts/check-external-repository-guardrails.py --base "origin/${{ github.base_ref }}"
+          else
+            python3 scripts/check-external-repository-guardrails.py
+          fi
+      - name: Run native deterministic gates
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: corepack enable
+      - run: python3 -m pip install semgrep
+      - run: semgrep scan --config p/security-audit --error --quiet
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Produce integration decision record
+        shell: bash
+        run: |
+          mkdir -p evidence/decision-records
+          python3 scripts/evaluate-engineering-decision.py \
+            --root . \
+            --plan <(printf '{"stage":"integration","repository":"savant","changed_paths":[],"clean_worktree":true,"test_plan":true,"evidence":["CI governance evaluation"]}') \
+            --output "evidence/decision-records/ci-$GITHUB_SHA.json"
